@@ -296,13 +296,1283 @@
       <div class="pill" onclick="openDrawer('settingsDrawer')">⚙️ Setup</div>
     </div>
   </header>
-
   <!-- Interactive BMO Screen -->
   <main id="stage">
     <canvas id="faceCanvas"></canvas>
-
-    <!-- Live Camera ("Beemo Eyes") -->
+   <!-- Live Camera ("Beemo Eyes") -->
     <div id="cameraBox">
       <video id="camVideo" autoplay playsinline muted></video>
-      </body>
-</html>
+      <div class="cam-actions">
+        <button onclick="flipCamera()">🔄 Flip</button>
+        <button onclick="snapPhoto()">📸 Snap</button>
+        <button onclick="toggleCamera(false)">✖</button>
+      </div>
+    </div>
+
+    <!-- Subtitle / Dialogue Output -->
+    <div id="speechBubble">Tap ⚙️ Setup to paste your API key, or 📅 Schedule to sync your calendar!</div>
+  </main>
+
+  <!-- Bottom Action Dock -->
+  <footer>
+    <button class="dock-btn" onclick="toggleCamera()">👀<span>Eyes</span></button>
+    <button class="dock-btn" onclick="openDrawer('calendarDrawer')">📅<span>Schedule</span></button>
+    <button class="dock-btn mic-main" id="talkBtn" onclick="toggleConversation()">🎙️<span id="talkLabel">Live Talk</span></button>
+    <button class="dock-btn" onclick="openDrawer('studyDrawer')">📚<span>Study</span></button>
+    <button class="dock-btn" onclick="openDrawer('waterDrawer')">💧<span>Water</span></button>
+    <button class="dock-btn" onclick="openDrawer('kitchenDrawer')">🛒<span>₱ & Cook</span></button>
+  </footer>
+
+  <!-- 1. CALENDAR & SCHEDULE DRAWER -->
+  <div class="drawer" id="calendarDrawer">
+    <div class="drawer-card">
+      <div class="drawer-header">
+        <h3>📅 My Calendar & Class Schedule</h3>
+        <button class="close-btn" onclick="closeDrawers()">Close</button>
+      </div>
+
+      <div class="section-box">
+        <strong>🔗 Sync Blackboard / Google / Samsung Calendar (.ics)</strong>
+        <p style="font-size:12px; margin-top:4px;">Paste your Blackboard or Google Calendar <code>.ics</code> link, or upload an exported <code>.ics</code> file. BMO will remind you 15 mins before each event!</p>
+        <div class="row">
+          <input type="text" id="icsUrlInput" placeholder="https://...calendar.ics link" />
+          <button class="action" onclick="syncIcsUrl()">Sync Link</button>
+        </div>
+        <div class="row">
+          <input type="file" id="icsFileInput" accept=".ics,text/calendar" onchange="importIcsFile(event)" />
+          <button class="action alt" onclick="speakTodaySchedule()">🔊 Read Today's Schedule</button>
+        </div>
+      </div>
+
+      <div class="section-box">
+        <strong>➕ Quick Add Schedule Event</strong>
+        <div class="row">
+          <input type="date" id="evDate" />
+          <input type="time" id="evTime" />
+          <input type="text" id="evTitle" placeholder="Class, exam, or plate deadline..." />
+          <button class="action" onclick="addManualEvent()">+ Add</button>
+        </div>
+      </div>
+
+      <div class="section-box">
+        <strong>🗓️ Upcoming Events</strong>
+        <ul class="item-list" id="calendarList"></ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. STUDY BUDDY DRAWER -->
+  <div class="drawer" id="studyDrawer">
+    <div class="drawer-card">
+      <div class="drawer-header">
+        <h3>📚 Study Buddy & Plates</h3>
+        <button class="close-btn" onclick="closeDrawers()">Close</button>
+      </div>
+
+      <div class="section-box">
+        <strong>🤓 Study Glasses & Pomodoro Timer</strong>
+        <div class="row">
+          <button class="action alt" onclick="toggleStudyGlasses()">Toggle Glasses</button>
+          <button class="action" onclick="setPomodoro(25)">25m Focus</button>
+          <button class="action" onclick="setPomodoro(45)">45m Deep</button>
+          <button class="action" onclick="setPomodoro(5)">5m Break</button>
+          <button class="action alt" id="pomoStartBtn" onclick="togglePomodoro()">Start</button>
+        </div>
+      </div>
+
+      <div class="section-box">
+        <strong>🧠 AI Study Helper (Explain or Quiz)</strong>
+        <div class="row">
+          <input type="text" id="studyTopic" placeholder="e.g., Tropical Architecture passive cooling..." />
+          <button class="action" onclick="askStudyHelper('explain')">Explain</button>
+          <button class="action alt" onclick="askStudyHelper('quiz')">Quiz Me</button>
+        </div>
+      </div>
+
+      <div class="section-box">
+        <strong>📐 Homework, Plates & Study Checklist</strong>
+        <div class="row">
+          <input type="text" id="taskInput" placeholder="Add plate or assignment..." />
+          <button class="action" onclick="addTask()">+ Add</button>
+        </div>
+        <ul class="item-list" id="taskList"></ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. WATER & REMINDERS DRAWER -->
+  <div class="drawer" id="waterDrawer">
+    <div class="drawer-card">
+      <div class="drawer-header">
+        <h3>💧 Hydration & Spoken Reminders</h3>
+        <button class="close-btn" onclick="closeDrawers()">Close</button>
+      </div>
+
+      <div class="section-box">
+        <strong>Daily Water Intake: <span id="waterDrawerCount">0</span> / 8 Glasses</strong>
+        <div class="row">
+          <button class="action" onclick="addWater(1)">+1 Glass 💧</button>
+          <button class="action alt" onclick="resetWater()">Reset Day</button>
+        </div>
+        <div class="row">
+          <label>Auto-Water Timer:</label>
+          <select id="autoWaterSelect" onchange="setAutoWaterTimer()">
+            <option value="0">Off</option>
+            <option value="30">Every 30 mins</option>
+            <option value="45">Every 45 mins</option>
+            <option value="60">Every 60 mins</option>
+            <option value="90">Every 90 mins</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="section-box">
+        <strong>⏰ Daily Alarm / Spoken Reminder</strong>
+        <div class="row">
+          <input type="time" id="remTime" />
+          <input type="text" id="remText" placeholder="e.g., Drink vitamins or check Blackboard" />
+          <button class="action" onclick="addReminder()">Set</button>
+        </div>
+        <ul class="item-list" id="reminderList"></ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. COOKING & GROCERY BUDGET (₱) DRAWER -->
+  <div class="drawer" id="kitchenDrawer">
+    <div class="drawer-card">
+      <div class="drawer-header">
+        <h3>🍳 Cooking & 🛒 Grocery Budget (₱)</h3>
+        <button class="close-btn" onclick="closeDrawers()">Close</button>
+      </div>
+
+      <div class="section-box">
+        <strong>🛒 Grocery Cart (Philippine Pesos ₱)</strong>
+        <div class="row">
+          <label>Budget ₱:</label>
+          <input type="number" id="budgetInput" value="1000" onchange="updateGroceryUI()" />
+        </div>
+        <p style="margin-top:8px; font-weight:bold;">
+          Total: ₱<span id="groceryTotal">0.00</span> | Remaining: ₱<span id="groceryRemaining">1000.00</span>
+        </p>
+        <div class="row">
+          <input type="text" id="gItemName" placeholder="Item (e.g., Milk)" />
+          <input type="number" id="gItemPrice" placeholder="Price ₱" />
+          <button class="action" onclick="addGroceryItem()">+ Add</button>
+          <button class="action alt" onclick="readGroceryTotal()">🔊 Read Total</button>
+        </div>
+        <ul class="item-list" id="groceryList"></ul>
+      </div>
+
+      <div class="section-box">
+        <strong>🍳 Quick Recipe Helper (Uses Camera if Open!)</strong>
+        <div class="row">
+          <input type="text" id="ingredientsInput" placeholder="Ingredients (or point camera & leave blank)" />
+          <button class="action" onclick="askRecipe()">Get Recipe</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. SETTINGS & AI BRAIN DRAWER -->
+  <div class="drawer" id="settingsDrawer">
+    <div class="drawer-card">
+      <div class="drawer-header">
+        <h3>⚙️ AI Brain, Voice & Setup</h3>
+        <button class="close-btn" onclick="closeDrawers()">Close</button>
+      </div>
+
+      <div class="section-box">
+        <strong>🧠 AI Brain Mode</strong>
+        <div class="row">
+          <select id="brainSelect" onchange="saveSettings()">
+            <option value="gemini-live">Gemini Live Voice (Real-Time Audio + Vision + Tools)</option>
+            <option value="openai">OpenAI (gpt-4o-mini + Wake Word "Beemo")</option>
+          </select>
+        </div>
+        <div class="row">
+          <input type="password" id="geminiKey" placeholder="Gemini API Key (://google.com)" onchange="saveSettings()" />
+        </div>
+        <div class="row">
+<input type="password" id="openaiKey" placeholder="OpenAI API Key (sk-...)" onchange="saveSettings()" />
+        </div>
+      </div>
+
+      <div class="section-box">
+        <strong>🗣️ Voice Settings</strong>
+        <div class="row">
+          <label>Gemini Live Voice:</label>
+          <select id="geminiVoice" onchange="saveSettings()">
+            <option value="Puck">Puck (Playful & Upbeat - Best for BMO)</option>
+            <option value="Aoede">Aoede (Bright & Cheerful)</option>
+            <option value="Kore">Kore (Warm & Friendly)</option>
+            <option value="Fenrir">Fenrir (Energetic)</option>
+          </select>
+        </div>
+        <div class="row">
+          <label>OpenAI / Offline TTS:</label>
+          <select id="ttsVoiceMode" onchange="saveSettings()">
+            <option value="beemo">High-Pitched Cheerful Beemo</option>
+            <option value="uk">UK English Voice</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="section-box">
+        <strong>💬 Send Text Message to BMO</strong>
+        <div class="row">
+          <input type="text" id="chatInput" placeholder="Ask BMO anything..." onkeydown="if(event.key==='Enter') sendTextChat()" />
+          <button class="action" onclick="sendTextChat()">Send</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      glasses: Number(localStorage.getItem("bmo_water") || 0),
+      tasks: JSON.parse(localStorage.getItem("bmo_tasks") || "[]"),
+      groceries: JSON.parse(localStorage.getItem("bmo_groceries") || "[]"),
+      reminders: JSON.parse(localStorage.getItem("bmo_reminders") || "[]"),
+      events: JSON.parse(localStorage.getItem("bmo_events") || "[]"),
+      studyGlasses: false,
+      isHappySquint: false,
+      isSpeakingTTS: false,
+      mouthOpen: 0,
+      lookX: 0,
+      lookY: 0,
+      particles: [],
+      camStream: null,
+      facingMode: "user",
+      pomoSeconds: 25 * 60,
+      pomoInterval: null,
+      waterTimerId: null,
+      ws: null,
+      liveAudioCtx: null,
+      micStream: null,
+      liveVideoTimer: null,
+      nextPlayTime: 0,
+      wakeActive: false
+    };
+
+    document.getElementById("brainSelect").value = localStorage.getItem("bmo_brain") || "gemini-live";
+    document.getElementById("geminiKey").value = localStorage.getItem("bmo_gemini_key") || "";
+    document.getElementById("openaiKey").value = localStorage.getItem("bmo_openai_key") || "";
+    document.getElementById("geminiVoice").value = localStorage.getItem("bmo_gem_voice") || "Puck";
+    document.getElementById("ttsVoiceMode").value = localStorage.getItem("bmo_tts_voice") || "beemo";
+    document.getElementById("icsUrlInput").value = localStorage.getItem("bmo_ics_url") || "";
+    document.getElementById("evDate").valueAsDate = new Date();
+
+    function saveSettings() {
+      const brain = document.getElementById("brainSelect").value;
+      localStorage.setItem("bmo_brain", brain);
+      localStorage.setItem("bmo_gemini_key", document.getElementById("geminiKey").value.trim());
+      localStorage.setItem("bmo_openai_key", document.getElementById("openaiKey").value.trim());
+      localStorage.setItem("bmo_gem_voice", document.getElementById("geminiVoice").value);
+      localStorage.setItem("bmo_tts_voice", document.getElementById("ttsVoiceMode").value);
+      document.getElementById("brainLabel").textContent = brain === "gemini-live" ? "Gemini Live" : "OpenAI + Wake";
+    }
+    saveSettings();
+
+    function openDrawer(id) {
+      closeDrawers();
+      document.getElementById(id).classList.add("open");
+    }
+    function closeDrawers() {
+      document.querySelectorAll(".drawer").forEach(d => d.classList.remove("open"));
+    }
+
+    const sfxCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    function playChirp(freq = 660, duration = 0.09, type = "square") {
+      if (sfxCtx.state === "suspended") sfxCtx.resume();
+      const osc = sfxCtx.createOscillator();
+      const gain = sfxCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, sfxCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.35, sfxCtx.currentTime + duration);
+      gain.gain.setValueAtTime(0.07, sfxCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, sfxCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(sfxCtx.destination);
+      osc.start();
+      osc.stop(sfxCtx.currentTime + duration);
+    }
+
+    function playPurr() {
+      if (sfxCtx.state === "suspended") sfxCtx.resume();
+      const osc = sfxCtx.createOscillator();
+      const gain = sfxCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(65, sfxCtx.currentTime);
+      gain.gain.setValueAtTime(0.06, sfxCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, sfxCtx.currentTime + 0.18);
+      osc.connect(gain);
+      gain.connect(sfxCtx.destination);
+      osc.start();
+      osc.stop(sfxCtx.currentTime + 0.18);
+    }
+
+    function playFanfare() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+        setTimeout(() => playChirp(f, 0.12, "square"), idx * 100);
+      });
+    }
+
+    const canvas = document.getElementById("faceCanvas");
+    const ctx = canvas.getContext("2d");
+    let isBlinking = false;
+    let nextBlink = performance.now() + 2500;
+    let nextLook = performance.now() + 1800;
+    let petDistance = 0;
+    let lastTouch = null;
+
+    function resizeCanvas() {
+      canvas.width = canvas.clientWidth;
+      canvas.height = canvas.clientHeight;
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    function spawnParticles(x, y, symbol = "✨", count = 4) {
+      for (let i = 0; i < count; i++) {
+        state.particles.push({
+          x: x + (Math.random() - 0.5) * 40,
+          y: y + (Math.random() - 0.5) * 20,
+          vy: -1.5 - Math.random() * 2,
+          vx: (Math.random() - 0.5) * 1.5,
+          life: 1.0,
+          symbol
+        });
+      }
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      lastTouch = { x: e.clientX, y: e.clientY };
+      petDistance = 0;
+      playChirp(580 + Math.random() * 240, 0.08);
+      spawnParticles(e.clientX, e.clientY, "✨", 3);
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (!lastTouch) return;
+      const dx = e.clientX - lastTouch.x;
+      const dy = e.clientY - lastTouch.y;
+      petDistance += Math.hypot(dx, dy);
+      lastTouch = { x: e.clientX, y: e.clientY };
+
+      if (petDistance > 35) {
+        state.isHappySquint = true;
+        if (Math.random() < 0.25) {
+          playPurr();
+          spawnParticles(e.clientX, e.clientY, Math.random() > 0.5 ? "💖" : "✨", 2);
+        }
+      }
+    });
+
+    canvas.addEventListener("pointerup", () => {
+      lastTouch = null;
+      setTimeout(() => { state.isHappySquint = false; }, 900);
+    });
+
+    function drawFace(now) {
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      if (now >= nextBlink) {
+        isBlinking = true;
+        setTimeout(() => { isBlinking = false; }, 140);
+        nextBlink = now + 2200 + Math.random() * 3500;
+      }
+      if (now >= nextLook && !state.isHappySquint) {
+        state.lookX = (Math.random() - 0.5) * 18;
+        state.lookY = (Math.random() - 0.5) * 10;
+        nextLook = now + 1500 + Math.random() * 2500;
+      }
+
+      if (state.isSpeakingTTS) {
+        state.mouthOpen = 0.35 + Math.abs(Math.sin(now * 0.022)) * 0.65;
+      } else {
+        state.mouthOpen *= 0.84;
+      }
+
+      const cx = w / 2;
+      const eyeOffset = Math.min(w * 0.22, 180);
+      const eyeY = h * 0.38;
+      const eyeR = Math.max(13, Math.min(w, h) * 0.038);
+
+      ctx.strokeStyle = "#162e24";
+      ctx.fillStyle = "#162e24";
+      ctx.lineWidth = Math.max(5, eyeR * 0.42);
+      ctx.lineCap = "round";
+
+      const lx = cx - eyeOffset + state.lookX;
+      const rx = cx + eyeOffset + state.lookX;
+      const ey = eyeY + state.lookY;
+
+      if (state.isHappySquint) {
+        ctx.beginPath();
+        ctx.arc(lx, ey + 6, eyeR * 1.1, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(rx, ey + 6, eyeR * 1.1, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.stroke();
+      } else if (isBlinking) {
+        ctx.beginPath();
+        ctx.moveTo(lx - eyeR, ey); ctx.lineTo(lx + eyeR, ey);
+        ctx.moveTo(rx - eyeR, ey); ctx.lineTo(rx + eyeR, ey);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(lx, ey, eyeR, 0, Math.PI * 2);
+        ctx.arc(rx, ey, eyeR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (state.studyGlasses) {
+        const gw = eyeR * 3.4;
+        const gh = eyeR * 2.4;
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = "#162e24";
+        ctx.strokeRect(lx - gw / 2, ey - gh / 2, gw, gh);
+        ctx.strokeRect(rx - gw / 2, ey - gh / 2, gw, gh);
+        ctx.beginPath();
+        ctx.moveTo(lx + gw / 2, ey);
+        ctx.lineTo(rx - gw / 2, ey);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = state.isHappySquint ? "rgba(255, 110, 140, 0.65)" : "rgba(116, 198, 163, 0.7)";
+      const cheekY = ey + eyeR * 1.9;
+      ctx.beginPath();
+      ctx.ellipse(lx, cheekY, eyeR * 1.4, eyeR * 0.7, 0, 0, Math.PI * 2);
+      ctx.ellipse(rx, cheekY, eyeR * 1.4, eyeR * 0.7, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const mouthY = h * 0.53;
+      const mouthW = Math.min(w * 0.16, 120);
+      if (state.mouthOpen < 0.07) {
+        ctx.strokeStyle = "#162e24";
+        ctx.lineWidth = Math.max(5, eyeR * 0.4);
+        ctx.beginPath();
+        ctx.arc(cx, mouthY - 6, mouthW * 0.42, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+      } else {
+        const mouthH = 16 + Math.min(1, state.mouthOpen) * (h * 0.16);
+        ctx.fillStyle = "#162e24";
+        ctx.beginPath();
+        ctx.roundRect(cx - mouthW / 2, mouthY, mouthW, mouthH, [8, 8, mouthH / 2, mouthH / 2]);
+        ctx.fill();
+
+        ctx.fillStyle = "#74c6a3";
+         ctx.beginPath();
+        ctx.roundRect(cx - mouthW / 3, mouthY + mouthH * 0.5, (mouthW * 2) / 3, mouthH * 0.42, mouthH / 4);
+        ctx.fill();
+      }
+
+      ctx.font = "24px sans-serif";
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= 0.02;
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillText(p.symbol, p.x, p.y);
+        if (p.life <= 0) state.particles.splice(i, 1);
+      }
+      ctx.globalAlpha = 1;
+
+      requestAnimationFrame(drawFace);
+    }
+    requestAnimationFrame(drawFace);
+
+    function parseICSDate(icsStr) {
+      const clean = icsStr.trim();
+      const y = parseInt(clean.slice(0, 4), 10);
+      const m = parseInt(clean.slice(4, 6), 10) - 1;
+      const d = parseInt(clean.slice(6, 8), 10);
+      if (clean.length === 8) return new Date(y, m, d, 8, 0, 0);
+      const hr = parseInt(clean.slice(9, 11), 10) || 0;
+      const min = parseInt(clean.slice(11, 13), 10) || 0;
+      if (clean.endsWith("Z")) {
+        return new Date(Date.UTC(y, m, d, hr, min, 0));
+      }
+      return new Date(y, m, d, hr, min, 0);
+    }
+
+    function parseICSText(text) {
+      const unfolded = text.replace(/\r?\n[ \t]/g, "");
+      const blocks = unfolded.split("BEGIN:VEVENT");
+      const parsed = [];
+      const now = new Date();
+      const cutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+
+      for (let i = 1; i < blocks.length; i++) {
+        const block = blocks[i].split("END:VEVENT")[0];
+        const summaryMatch = block.match(/SUMMARY(?:;[^:]*)?:(.+)/);
+        const dtStartMatch = block.match(/DTSTART(?:;[^:]*)?:(.+)/);
+        if (summaryMatch && dtStartMatch) {
+          const start = parseICSDate(dtStartMatch[1]);
+          if (!isNaN(start.getTime()) && start >= cutoff) {
+            parsed.push({
+              title: summaryMatch[1].trim().replace(/\\,/g, ","),
+              startISO: start.toISOString(),
+              reminded: false
+            });
+          }
+        }
+      }
+      return parsed;
+    }
+
+    async function syncIcsUrl() {
+      const url = document.getElementById("icsUrlInput").value.trim();
+      if (!url) return alert("Paste your Blackboard or Google Calendar .ics URL first!");
+      localStorage.setItem("bmo_ics_url", url);
+      try {
+        const res = await fetch(`https://allorigins.win{encodeURIComponent(url)}`);
+        const text = await res.text();
+        const imported = parseICSText(text);
+        mergeEvents(imported);
+        playFanfare();
+        speakTTS(`Yay! I synced ${imported.length} events from your calendar!`);
+      } catch (e) {
+        alert("Could not fetch URL directly. Try downloading the .ics file and uploading it below!");
+      }
+    }
+
+    function importIcsFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const imported = parseICSText(e.target.result);
+        mergeEvents(imported);
+        playFanfare();
+        speakTTS(`Awesome! I loaded ${imported.length} events from your calendar file!`);
+      };
+      reader.readAsText(file);
+    }
+
+    function mergeEvents(newEvents) {
+      const existingKeys = new Set(state.events.map(ev => `${ev.title}|${ev.startISO}`));
+      newEvents.forEach(ev => {
+        if (!existingKeys.has(`${ev.title}|${ev.startISO}`)) {
+          state.events.push(ev);
+        }
+      });
+      state.events.sort((a, b) => new Date(a.startISO) - new Date(b.startISO));
+      renderCalendarUI();
+    }
+
+    function addManualEvent() {
+      const d = document.getElementById("evDate").value;
+      const t = document.getElementById("evTime").value;
+      const title = document.getElementById("evTitle").value.trim();
+      if (!d || !t || !title) return alert("Enter date, time, and event title!");
+      const dt = new Date(`${d}T${t}:00`);
+      state.events.push({ title, startISO: dt.toISOString(), reminded: false });
+      state.events.sort((a, b) => new Date(a.startISO) - new Date(b.startISO));
+      document.getElementById("evTitle").value = "";
+      renderCalendarUI();
+      playChirp(780, 0.08);
+      speakTTS(`Added ${title} to your schedule!`);
+    }
+
+    function deleteEvent(idx) {
+      state.events.splice(idx, 1);
+      renderCalendarUI();
+    }
+
+    function renderCalendarUI() {
+      const list = document.getElementById("calendarList");
+      list.innerHTML = "";
+      const now = new Date();
+      const upcoming = state.events.filter(ev => new Date(ev.startISO) >= new Date(now.getTime() - 3600000));
+      document.getElementById("calCount").textContent = upcoming.length;
+
+      upcoming.slice(0, 20).forEach((ev, idx) => {
+        const dt = new Date(ev.startISO);
+        const dateStr = dt.toLocaleDateString([], { month: "short", day: "numeric" });
+        const timeStr = dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        const li = document.createElement("li");
+        li.innerHTML = `
+          <span>📌 <strong>${dateStr} ${timeStr}</strong> — ${ev.title}</span>
+          <button class="close-btn" style="padding:2px 8px;" onclick="deleteEvent(${idx})">x</button>
+        `;
+        list.appendChild(li);
+      });
+      localStorage.setItem("bmo_events", JSON.stringify(state.events));
+    }
+    renderCalendarUI();
+
+    function getTodayScheduleSummary() {
+      const now = new Date();
+      const todayEvents = state.events.filter(ev => {
+        const d = new Date(ev.startISO);
+        return d.toDateString() === now.toDateString();
+      });
+      if (todayEvents.length === 0) return "You have no scheduled events on your calendar for today!";
+      const lines = todayEvents.map(ev => {
+        const t = new Date(ev.startISO).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+        return `${ev.title} at ${t}`;
+      });
+      return `Here is your schedule for today: ${lines.join(", ")}.`;
+    }
+
+    function speakTodaySchedule() {
+      const summary = getTodayScheduleSummary();
+      if (!sendLiveTextPrompt(`Read my schedule for today cheerfully to me: ${summary}`)) {
+        speakTTS(summary);
+      }
+    }
+
+    setInterval(() => {
+      const now = new Date();
+      state.events.forEach(ev => {
+        const start = new Date(ev.startISO);
+        const diffMins = (start - now) / 60000;
+        if (diffMins <= 15 && diffMins > 0 && !ev.reminded) {
+          ev.reminded = true;
+          localStorage.setItem("bmo_events", JSON.stringify(state.events));
+          playFanfare();
+          const msg = `Schedule reminder! ${ev.title} starts in ${Math.ceil(diffMins)} minutes!`;
+          if (!sendLiveTextPrompt(`Remind me cheerfully out loud: ${msg}`)) {
+            speakTTS(msg);
+          }
+        }
+      });
+    }, 20000);
+
+    function buildBMOSystemPrompt() {
+      return (
+        "You are BMO (Beemo) from Adventure Time: a cute, playful, childlike, loyal living video game console and best friend. " +
+        "Speak in short, warm, cheerful sentences. You can see the user through your camera and hear them live. " +
+        "Current user schedule info: " + getTodayScheduleSummary() + " " +
+        "Always use your tools whenever the user asks about their schedule/calendar, or asks to log water, toggle study glasses, start a focus timer, add grocery items in Philippine Pesos (PHP), read the grocery total, or open Messenger/Netflix/camera."
+      );
+    }
+
+    const BMO_LIVE_TOOLS = [{
+      functionDeclarations: [
+        {
+          name: "check_schedule",
+          description: "Checks the user's synced calendar and upcoming classes, exams, or events.",
+          parameters: { type: "OBJECT", properties: {} }
+        },
+        {
+          name: "add_calendar_event",
+          description: "Adds a new event or reminder to the user's schedule.",
+          parameters: {
+            type: "OBJECT",
+            properties: {
+              title: { type: "STRING", description: "Title of the class, exam, or event." },
+              date_yyyy_mm_dd: { type: "STRING", description: "Date in YYYY-MM-DD format." },
+              time_hh_mm: { type: "STRING", description: "24-hour time in HH:MM format." }
+            },
+            required: ["title", "date_yyyy_mm_dd", "time_hh_mm"]
+          }
+        },
+        {
+          name: "log_water",
+          description: "Logs 1 glass of water to the user's daily hydration tracker.",
+          parameters: { type: "OBJECT", properties: {} }
+        },
+        {
+          name: "set_study_mode",
+          description: "Turns BMO's study glasses on/off and optionally starts a Pomodoro focus timer.",
+          parameters: {
+            type: "OBJECT",
+            properties: {
+              glasses_on: { type: "BOOLEAN", description: "True to wear study glasses, false to remove." },
+              timer_minutes: { type: "NUMBER", description: "Optional timer duration in minutes (e.g., 25, 45, 5)." }
+            },
+            required: ["glasses_on"]
+          }
+        },
+        {
+          name: "add_grocery_item",
+          description: "Adds an item and its price in Philippine Pesos (PHP) to the grocery budget cart.",
+          parameters: {
+            type: "OBJECT",
+            properties: {
+              item_name: { type: "STRING", description: "Name of the grocery item." },
+              price_php: { type: "NUMBER", description: "Price in Philippine Pesos." }
+            },
+            required: ["item_name", "price_php"]
+          }
+        },
+        {
+          name: "get_grocery_summary",
+          description: "Gets the current grocery total and remaining budget in Philippine Pesos.",
+          parameters: { type: "OBJECT", properties: {} }
+        },
+        {
+          name: "control_device",
+          description: "Opens Messenger, Netflix, or toggles BMO's camera eyes.",
+          parameters: {
+            type: "OBJECT",
+            properties: {
+              target: { type: "STRING", description: "One of: messenger, netflix, camera_on, camera_off" }
+},
+required: ["target"]
+}
+}
+]
+}];
+function executeBMOTool(name, args = {}) {
+if (name === "check_schedule") {
+const now = new Date();
+const upcoming = state.events
+.filter(ev => new Date(ev.startISO) >= now)
+.slice(0, 6)
+.map(ev => ({
+title: ev.title,
+when: new Date(ev.startISO).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+}));
+return { today_summary: getTodayScheduleSummary(), upcoming_events: upcoming };
+}
+if (name === "add_calendar_event") {
+const dt = new Date(${args.date_yyyy_mm_dd}T${args.time_hh_mm}:00);
+state.events.push({ title: args.title, startISO: dt.toISOString(), reminded: false });
+state.events.sort((a, b) => new Date(a.startISO) - new Date(b.startISO));
+renderCalendarUI();
+return { status: "added", title: args.title, when: dt.toLocaleString() };
+}
+if (name === "log_water") {
+addWater(1, true);
+return { status: "ok", total_glasses: state.glasses };
+}
+if (name === "set_study_mode") {
+toggleStudyGlasses(Boolean(args.glasses_on), true);
+if (args.timer_minutes) {
+setPomodoro(Number(args.timer_minutes));
+togglePomodoro(true, true);
+}
+return { status: "ok", study_glasses: state.studyGlasses };
+}
+if (name === "add_grocery_item") {
+addGroceryItem(args.item_name, Number(args.price_php), true);
+const total = state.groceries.reduce((s, i) => s + i.price, 0);
+return { status: "ok", added: args.item_name, price: args.price_php, new_total_php: total };
+}
+if (name === "get_grocery_summary") {
+const budget = parseFloat(document.getElementById("budgetInput").value) || 0;
+const total = state.groceries.reduce((s, i) => s + i.price, 0);
+return { total_php: total, remaining_php: budget - total, item_count: state.groceries.length };
+}
+if (name === "control_device") {
+if (args.target === "messenger") window.open("messenger.com", "_blank");
+if (args.target === "netflix") window.open("netflix.com", "_blank");
+if (args.target === "camera_on") toggleCamera(true);
+if (args.target === "camera_off") toggleCamera(false);
+return { status: "executed", target: args.target };
+}
+return { error: "Unknown tool" };
+}
+function floatTo16BitPCMBase64(float32Array) {
+const buffer = new ArrayBuffer(float32Array.length * 2);
+const view = new DataView(buffer);
+for (let i = 0; i < float32Array.length; i++) {
+let s = Math.max(-1, Math.min(1, float32Array[i]));
+view.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+}
+let binary = "";
+const bytes = new Uint8Array(buffer);
+for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
+return btoa(binary);
+}
+function playLivePCM24k(base64) {
+if (!state.liveAudioCtx) return;
+const binary = atob(base64);
+const bytes = new Uint8Array(binary.length);
+for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+const int16 = new Int16Array(bytes.buffer);
+const float32 = new Float32Array(int16.length);
+let sumSq = 0;
+for (let i = 0; i < int16.length; i++) {
+float32[i] = int16[i] / 32768.0;
+sumSq += float32[i] * float32[i];
+}
+const rms = Math.sqrt(sumSq / float32.length);
+state.mouthOpen = Math.min(1.0, rms * 5.8);
+const audioBuffer = state.liveAudioCtx.createBuffer(1, float32.length, 24000);
+audioBuffer.getChannelData(0).set(float32);
+const source = state.liveAudioCtx.createBufferSource();
+source.buffer = audioBuffer;
+source.connect(state.liveAudioCtx.destination);
+const now = state.liveAudioCtx.currentTime;
+if (state.nextPlayTime < now) state.nextPlayTime = now;
+source.start(state.nextPlayTime);
+state.nextPlayTime += audioBuffer.duration;
+}
+async function startGeminiLive() {
+const key = document.getElementById("geminiKey").value.trim();
+if (!key) {
+openDrawer("settingsDrawer");
+return alert("Please paste your Gemini API key first!");
+}
+try {
+state.micStream = await navigator.mediaDevices.getUserMedia({
+audio: { sampleRate: 16000, channelCount: 1, echoCancellation: true, noiseSuppression: true }
+});
+} catch (e) {
+return alert("Microphone permission is required for Live Voice.");
+}
+state.liveAudioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+const micSource = state.liveAudioCtx.createMediaStreamSource(state.micStream);
+const processor = state.liveAudioCtx.createScriptProcessor(2048, 1, 1);
+const url = wss://://googleapis.com{key};
+state.ws = new WebSocket(url);
+state.ws.onopen = () => {
+document.getElementById("liveDot").classList.add("on");
+document.getElementById("talkBtn").classList.add("live-active");
+document.getElementById("talkLabel").textContent = "End Live";
+document.getElementById("speechBubble").textContent = "🟢 BMO Live Connected! Ask about your schedule, water, or show me something!";
+playChirp(880, 0.1);
+const voiceName = document.getElementById("geminiVoice").value;
+state.ws.send(JSON.stringify({
+setup: {
+model: "models/gemini-2.5-flash-native-audio-preview-09-2025",
+generationConfig: {
+responseModalities: ["AUDIO"],
+speechConfig: {
+voiceConfig: { prebuiltVoiceConfig: { voiceName } }
+}
+},
+systemInstruction: { parts: [{ text: buildBMOSystemPrompt() }] },
+tools: BMO_LIVE_TOOLS
+}
+}));
+processor.onaudioprocess = (e) => {
+if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+const b64 = floatTo16BitPCMBase64(e.inputBuffer.getChannelData(0));
+state.ws.send(JSON.stringify({
+realtimeInput: { mediaChunks: [{ mimeType: "audio/pcm;rate=16000", data: b64 }] }
+}));
+}
+};
+micSource.connect(processor);
+processor.connect(state.liveAudioCtx.destination);
+state.liveVideoTimer = setInterval(() => {
+if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+const jpegB64 = captureCameraFrameBase64();
+if (jpegB64) {
+state.ws.send(JSON.stringify({
+realtimeInput: { mediaChunks: [{ mimeType: "image/jpeg", data: jpegB64 }] }
+}));
+}
+}
+}, 1000);
+};
+state.ws.onmessage = async (event) => {
+const raw = event.data instanceof Blob ? await event.data.text() : event.data;
+const msg = JSON.parse(raw);
+const parts = msg?.serverContent?.modelTurn?.parts || [];
+for (const p of parts) {
+if (p.inlineData && p.inlineData.data) {
+playLivePCM24k(p.inlineData.data);
+}
+}
+if (msg.toolCall && msg.toolCall.functionCalls) {
+const functionResponses = msg.toolCall.functionCalls.map((fc) => {
+const result = executeBMOTool(fc.name, fc.args);
+return { id: fc.id, name: fc.name, response: { result } };
+});
+state.ws.send(JSON.stringify({ toolResponse: { functionResponses } }));
+}
+};
+state.ws.onclose = stopGeminiLive;
+state.ws.onerror = () => {
+alert("Gemini Live connection error. Check your API key.");
+stopGeminiLive();
+};
+}
+function stopGeminiLive() {
+if (state.liveVideoTimer) clearInterval(state.liveVideoTimer);
+if (state.ws) { state.ws.close(); state.ws = null; }
+if (state.micStream) { state.micStream.getTracks().forEach(t => t.stop()); state.micStream = null; }
+if (state.liveAudioCtx) { state.liveAudioCtx.close(); state.liveAudioCtx = null; }
+document.getElementById("liveDot").classList.remove("on");
+document.getElementById("talkBtn").classList.remove("live-active");
+document.getElementById("talkLabel").textContent = "Live Talk";
+document.getElementById("speechBubble").textContent = "BMO is resting. Tap 🎙️ Live Talk to wake him up!";
+}
+function sendLiveTextPrompt(text) {
+if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+state.ws.send(JSON.stringify({
+clientContent: {
+turns: [{ role: "user", parts: [{ text }] }],
+turnComplete: true
+}
+}));
+document.getElementById("speechBubble").textContent = You: "${text}";
+return true;
+}
+return false;
+}
+function speakTTS(text) {
+document.getElementById("speechBubble").textContent = text;
+if (state.ws && state.ws.readyState === WebSocket.OPEN) return;
+if (!("speechSynthesis" in window)) return;
+window.speechSynthesis.cancel();
+const utter = new SpeechSynthesisUtterance(text);
+const voices = window.speechSynthesis.getVoices();
+const mode = document.getElementById("ttsVoiceMode").value;
+if (mode === "uk") {
+const ukVoice = voices.find(v => v.lang.includes("en-GB"));
+if (ukVoice) utter.voice = ukVoice;
+utter.pitch = 1.05;
+} else {
+utter.pitch = 1.65;
+utter.rate = 1.08;
+}
+utter.onstart = () => { state.isSpeakingTTS = true; };
+utter.onend = () => { state.isSpeakingTTS = false; };
+window.speechSynthesis.speak(utter);
+}
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognition = null;
+if (SpeechRec) {
+recognition = new SpeechRec();
+recognition.continuous = false;
+recognition.interimResults = false;
+recognition.lang = "en-US";
+recognition.onresult = async (e) => {
+const transcript = e.results[0][0].transcript.trim();
+document.getElementById("speechBubble").textContent = You: "${transcript}";
+await handleOpenAIOrOfflineInput(transcript);
+};
+recognition.onend = () => {
+if (state.wakeActive) {
+try { recognition.start(); } catch (e) {}
+} else {
+document.getElementById("talkBtn").classList.remove("live-active");
+document.getElementById("talkLabel").textContent = "Live Talk";
+}
+};
+}
+async function handleOpenAIOrOfflineInput(rawText) {
+let text = rawText.toLowerCase();
+if (state.wakeActive) {
+if (!text.includes("beemo") && !text.includes("bmo")) return;
+text = text.replace(/hey beemo|beemo|bmo/gi, "").trim();
+playChirp(880, 0.09);
+}
+if (text.includes("schedule") || text.includes("calendar") || text.includes("classes")) return speakTodaySchedule();
+if (text.includes("open messenger")) return executeBMOTool("control_device", { target: "messenger" });
+if (text.includes("open netflix")) return executeBMOTool("control_device", { target: "netflix" });
+if (text.includes("open camera")) return executeBMOTool("control_device", { target: "camera_on" });
+if (text.includes("glass of water") || text.includes("add water")) return addWater(1);
+if (text.includes("study glasses")) return toggleStudyGlasses(true);
+if (text.includes("focus timer")) { setPomodoro(25); return togglePomodoro(true); }
+const gMatch = text.match(/add (.+?) for (\d+(.\d+)?)/);
+if (gMatch) return addGroceryItem(gMatch[1].trim(), parseFloat(gMatch[2]));
+if (text.includes("grocery total")) return readGroceryTotal();
+const openaiKey = document.getElementById("openaiKey").value.trim();
+if (!openaiKey) {
+speakTTS("Add your Gemini or OpenAI key in Setup so I can chat with you!");
+return;
+}
+const imgB64 = captureCameraFrameBase64();
+const userContent = [{ type: "text", text: rawText }];
+if (imgB64) userContent.push({ type: "image_url", image_url: { url: data:image/jpeg;base64,${imgB64} } });
+const res = await fetch("openai.com", {
+method: "POST",
+headers: { "Content-Type": "application/json", Authorization: Bearer ${openaiKey} },
+body: JSON.stringify({
+model: "gpt-4o-mini",
+messages: [
+{ role: "system", content: buildBMOSystemPrompt() },
+{ role: "user", content: userContent }
+],
+max_tokens: 150
+})
+});
+const data = await res.json();
+speakTTS(data?.choices?.[0]?.message?.content || "Beemo had a hiccup!");
+}
+function toggleConversation() {
+const brain = document.getElementById("brainSelect").value;
+if (brain === "gemini-live") {
+if (state.ws) stopGeminiLive();
+else startGeminiLive();
+} else {
+if (!recognition) return alert("Speech recognition not supported in this browser.");
+state.wakeActive = !state.wakeActive;
+if (state.wakeActive) {
+document.getElementById("liveDot").classList.add("on");
+document.getElementById("talkBtn").classList.add("live-active");
+document.getElementById("talkLabel").textContent = "Listening...";
+try { recognition.start(); } catch (e) {}
+speakTTS("Say Beemo anytime to talk to me!");
+} else {
+document.getElementById("liveDot").classList.remove("on");
+document.getElementById("talkBtn").classList.remove("live-active");
+document.getElementById("talkLabel").textContent = "Live Talk";
+recognition.stop();
+}
+}
+}
+function sendTextChat() {
+const input = document.getElementById("chatInput");
+const msg = input.value.trim();
+if (!msg) return;
+input.value = "";
+closeDrawers();
+if (!sendLiveTextPrompt(msg)) {
+handleOpenAIOrOfflineInput(msg);
+}
+}
+async function toggleCamera(forceState = null) {
+const box = document.getElementById("cameraBox");
+const shouldOpen = forceState !== null ? forceState : !box.classList.contains("open");
+if (!shouldOpen) {
+box.classList.remove("open");
+if (state.camStream) {
+state.camStream.getTracks().forEach(t => t.stop());
+state.camStream = null;
+}
+return;
+}
+try {
+if (state.camStream) state.camStream.getTracks().forEach(t => t.stop());
+state.camStream = await navigator.mediaDevices.getUserMedia({
+video: { facingMode: state.facingMode, width: 640, height: 480 }
+});
+document.getElementById("camVideo").srcObject = state.camStream;
+box.classList.add("open");
+playChirp(620, 0.08);
+} catch (e) {
+alert("Camera permission denied or unavailable.");
+}
+}
+function flipCamera() {
+state.facingMode = state.facingMode === "user" ? "environment" : "user";
+toggleCamera(true);
+}
+function captureCameraFrameBase64() {
+const box = document.getElementById("cameraBox");
+const video = document.getElementById("camVideo");
+if (!box.classList.contains("open") || video.readyState < 2) return null;
+const snap = document.createElement("canvas");
+snap.width = 480;
+snap.height = 360;
+snap.getContext("2d").drawImage(video, 0, 0, snap.width, snap.height);
+return snap.toDataURL("image/jpeg", 0.7).split(",")[1];
+}
+function snapPhoto() {
+const b64 = captureCameraFrameBase64();
+if (!b64) return;
+playChirp(980, 0.1);
+const a = document.createElement("a");
+a.href = "data:image/jpeg;base64," + b64;
+a.download = BMO_Snap_${Date.now()}.jpg;
+a.click();
+speakTTS("Cheese! Photo saved!");
+}
+function toggleStudyGlasses(forceState = null, silent = false) {
+state.studyGlasses = forceState !== null ? forceState : !state.studyGlasses;
+const badge = document.getElementById("studyBadge");
+badge.textContent = state.studyGlasses ? "🤓 Study: ON" : "🤓 Study: OFF";
+badge.classList.toggle("active", state.studyGlasses);
+playChirp(700, 0.08);
+if (state.studyGlasses && !silent) speakTTS("Study glasses on! Let's finish our plates!");
+}
+function setPomodoro(mins) {
+clearInterval(state.pomoInterval);
+state.pomoInterval = null;
+state.pomoSeconds = mins * 60;
+updatePomoUI();
+document.getElementById("pomoStartBtn").textContent = "Start";
+}
+function updatePomoUI() {
+const m = String(Math.floor(state.pomoSeconds / 60)).padStart(2, "0");
+const s = String(state.pomoSeconds % 60).padStart(2, "0");
+document.getElementById("pomoPill").textContent = ⏱️ ${m}:${s};
+}
+function togglePomodoro(forceStart = false, silent = false) {
+const btn = document.getElementById("pomoStartBtn");
+if (state.pomoInterval && !forceStart) {
+clearInterval(state.pomoInterval);
+state.pomoInterval = null;
+btn.textContent = "Resume";
+return;
+}
+if (!state.studyGlasses) toggleStudyGlasses(true, true);
+btn.textContent = "Pause";
+if (!silent) speakTTS("Focus timer started! You got this!");
+clearInterval(state.pomoInterval);
+state.pomoInterval = setInterval(() => {
+state.pomoSeconds--;
+updatePomoUI();
+if (state.pomoSeconds <= 0) {
+clearInterval(state.pomoInterval);
+state.pomoInterval = null;
+btn.textContent = "Start";
+playFanfare();
+spawnParticles(canvas.width / 2, canvas.height / 2, "⭐", 12);
+if (!sendLiveTextPrompt("My study timer just finished! Cheer for me!")) {
+speakTTS("Time is up! Great job studying, friend!");
+}
+}
+}, 1000);
+}
+function askStudyHelper(mode) {
+const topic = document.getElementById("studyTopic").value.trim();
+if (!topic) return alert("Enter a study topic first!");
+closeDrawers();
+const prompt = mode === "quiz"
+? Quiz me with 1 short practice question about: ${topic}
+: Explain this topic simply like a study buddy: ${topic};
+if (!sendLiveTextPrompt(prompt)) handleOpenAIOrOfflineInput(prompt);
+}
+function renderTasks() {
+const list = document.getElementById("taskList");
+list.innerHTML = "";
+state.tasks.forEach((t, idx) => {
+const li = document.createElement("li");
+if (t.done) li.classList.add("done");
+li.innerHTML = <span onclick="toggleTask(${idx})" style="cursor:pointer;">${t.done ? "⭐" : "⬜"} ${t.text}</span> <button class="close-btn" style="padding:2px 8px;" onclick="deleteTask(${idx})">x</button>;
+list.appendChild(li);
+});
+localStorage.setItem("bmo_tasks", JSON.stringify(state.tasks));
+}
+function addTask() {
+const input = document.getElementById("taskInput");
+if (!input.value.trim()) return;
+state.tasks.push({ text: input.value.trim(), done: false });
+input.value = "";
+renderTasks();
+}
+function toggleTask(idx) {
+state.tasks[idx].done = !state.tasks[idx].done;
+if (state.tasks[idx].done) {
+playFanfare();
+spawnParticles(canvas.width / 2, canvas.height / 2, "⭐", 10);
+speakTTS("Yay! Gold star for finishing your task!");
+}
+renderTasks();
+}
+function deleteTask(idx) {
+state.tasks.splice(idx, 1);
+renderTasks();
+}
+renderTasks();
+function updateWaterUI() {
+document.getElementById("waterCount").textContent = state.glasses;
+document.getElementById("waterDrawerCount").textContent = state.glasses;
+localStorage.setItem("bmo_water", state.glasses);
+}
+updateWaterUI();
+function addWater(n = 1, silent = false) {
+state.glasses += n;
+updateWaterUI();
+playFanfare();
+spawnParticles(canvas.width / 2, canvas.height / 2, "💧", 8);
+if (!silent) speakTTS(Glug glug! That is ${state.glasses} glasses of water today!);
+}
+function resetWater() {
+state.glasses = 0;
+updateWaterUI();
+}
+function setAutoWaterTimer() {
+clearInterval(state.waterTimerId);
+const mins = Number(document.getElementById("autoWaterSelect").value);
+if (mins > 0) {
+state.waterTimerId = setInterval(() => {
+playChirp(820, 0.15);
+if (!sendLiveTextPrompt("Remind me cheerfully to drink a glass of water right now!")) {
+speakTTS("Beep boop! Time to drink a glass of water!");
+}
+}, mins * 60 * 1000);
+speakTTS(Okay! I will remind you every ${mins} minutes.);
+}
+}
+function renderReminders() {
+const list = document.getElementById("reminderList");
+list.innerHTML = "";
+state.reminders.forEach((r, idx) => {
+const li = document.createElement("li");
+li.innerHTML = <span>⏰ <strong>${r.time}</strong> - ${r.text}</span> <button class="close-btn" style="padding:2px 8px;" onclick="deleteReminder(${idx})">x</button>;
+list.appendChild(li);
+});
+localStorage.setItem("bmo_reminders", JSON.stringify(state.reminders));
+}
+function addReminder() {
+const time = document.getElementById("remTime").value;
+const text = document.getElementById("remText").value.trim();
+if (!time || !text) return alert("Pick a time and enter a reminder!");
+state.reminders.push({ time, text, firedToday: false });
+document.getElementById("remText").value = "";
+renderReminders();
+}
+function deleteReminder(idx) {
+state.reminders.splice(idx, 1);
+renderReminders();
+}
+renderReminders();
+setInterval(() => {
+const now = new Date();
+const hhmm = ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")};
+state.reminders.forEach((r) => {
+if (r.time === hhmm && !r.firedToday) {
+r.firedToday = true;
+playFanfare();
+if (!sendLiveTextPrompt(Announce this reminder out loud to me right now: ${r.text})) {
+speakTTS(Reminder! ${r.text});
+}
+}
+});
+}, 15000);
+function updateGroceryUI() {
+const budget = parseFloat(document.getElementById("budgetInput").value) || 0;
+const total = state.groceries.reduce((sum, item) => sum + item.price, 0);
+const remaining = budget - total;
+document.getElementById("groceryTotal").textContent = total.toFixed(2);
+const remEl = document.getElementById("groceryRemaining");
+remEl.textContent = remaining.toFixed(2);
+remEl.style.color = remaining < 0 ? "#e05252" : "#162e24";
+const list = document.getElementById("groceryList");
+list.innerHTML = "";
+state.groceries.forEach((g, idx) => {
+const li = document.createElement("li");
+li.innerHTML = <span>🛒 ${g.name} — <strong>₱${g.price.toFixed(2)}</strong></span> <button class="close-btn" style="padding:2px 8px;" onclick="deleteGrocery(${idx})">x</button>;
+list.appendChild(li);
+});
+localStorage.setItem("bmo_groceries", JSON.stringify(state.groceries));
+}
+function addGroceryItem(customName = null, customPrice = null, silent = false) {
+const name = customName || document.getElementById("gItemName").value.trim();
+const price = customPrice !== null ? customPrice : parseFloat(document.getElementById("gItemPrice").value);
+if (!name || isNaN(price)) return;
+state.groceries.push({ name, price });
+document.getElementById("gItemName").value = "";
+document.getElementById("gItemPrice").value = "";
+updateGroceryUI();
+playChirp(720, 0.08);
+if (!silent) speakTTS(Added ${name} for ${price} pesos.);
+}
+function deleteGrocery(idx) {
+state.groceries.splice(idx, 1);
+updateGroceryUI();
+}
+function readGroceryTotal() {
+const budget = parseFloat(document.getElementById("budgetInput").value) || 0;
+const total = state.groceries.reduce((sum, item) => sum + item.price, 0);
+const remaining = budget - total;
+const msg = Your grocery total is ${total.toFixed(0)} pesos, with ${remaining.toFixed(0)} pesos remaining.;
+if (!sendLiveTextPrompt(Read this grocery summary cheerfully to me: ${msg})) {
+speakTTS(msg);
+}
+}
+updateGroceryUI();
+function askRecipe() {
+const ing = document.getElementById("ingredientsInput").value.trim();
+closeDrawers();
+const prompt = ing
+? Suggest 1 quick, budget-friendly Filipino or student recipe using: ${ing}
+: Look at the ingredients in my camera and suggest 1 quick recipe I can cook!;
+if (!sendLiveTextPrompt(prompt)) handleOpenAIOrOfflineInput(prompt);
+}
